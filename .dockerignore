@@ -1,0 +1,8 @@
+.terraform/
+.git/
+*.tfstate
+*.tfstate.*
+*.tfvars
+.ansible/
+.venv/
+inventory.ini

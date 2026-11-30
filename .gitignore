@@ -1,0 +1,16 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+.terraform.tfstate.lock.info
+
+.aws/
+.env
+*.pem
+id_rsa
+id_ed25519
+id_ed25519.pub
+
+__pycache__/
+*.pyc
+inventory.ini
