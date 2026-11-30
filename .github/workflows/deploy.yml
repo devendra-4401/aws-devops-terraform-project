@@ -45,12 +45,12 @@ jobs:
           mkdir -p ~/.ssh
           ssh-keyscan -H "${{ secrets.EC2_HOST }}" >> ~/.ssh/known_hosts
 
-      - name: Deploy Docker Container
+       - name: Deploy Docker Container
         run: |
           ssh ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} '
-            docker pull devendra4401/project4-devops-webapp:latest &&
-            (docker rm -f project4-web || true) &&
-            docker run -d \
+            sudo docker pull devendra4401/project4-devops-webapp:latest &&
+            (sudo docker rm -f project4-web || true) &&
+            sudo docker run -d \
               --name project4-web \
               --restart unless-stopped \
               -p 80:80 \
