@@ -1,4 +1,3 @@
-
 name: Project 4 CI/CD Pipeline
 
 on:
@@ -6,6 +5,9 @@ on:
     branches:
       - main
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build-and-push:
@@ -30,30 +32,41 @@ jobs:
           tags: devendra4401/project4-devops-webapp:latest
 
   deploy-to-ec2:
-    name: Deploy Website to AWS EC2
+    name: Deploy Using AWS Systems Manager
     runs-on: ubuntu-latest
     needs: build-and-push
 
+    permissions:
+      id-token: write
+      contents: read
+
     steps:
-      - name: Configure SSH
-        uses: webfactory/ssh-agent@v0.9.0
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
         with:
-          ssh-private-key: ${{ secrets.EC2_SSH_KEY }}
+          role-to-assume: ${{ secrets.AWS_ROLE_TO_ASSUME }}
+          aws-region: eu-north-1
 
-      - name: Add EC2 to Known Hosts
+      - name: Deploy Website Through SSM
         run: |
-          mkdir -p ~/.ssh
-          ssh-keyscan -H "${{ secrets.EC2_HOST }}" >> ~/.ssh/known_hosts
+          INSTANCE_ID="i-0ca13d6c302c08928"
 
-      - name: Deploy Docker Container
-        run: |
-          ssh ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }} '
-            sudo docker pull devendra4401/project4-devops-webapp:latest &&
-            (sudo docker rm -f project4-web || true) &&
-            sudo docker run -d \
-              --name project4-web \
-              --restart unless-stopped \
-              -p 80:80 \
-              devendra4401/project4-devops-webapp:latest
-          '
+          COMMAND_ID=$(aws ssm send-command \
+            --instance-ids "$INSTANCE_ID" \
+            --document-name "AWS-RunShellScript" \
+            --comment "Deploy Project 4 Docker website" \
+            --parameters '{"commands":["sudo docker pull devendra4401/project4-devops-webapp:latest","sudo docker rm -f project4-web || true","sudo docker run -d --name project4-web --restart unless-stopped -p 80:80 devendra4401/project4-devops-webapp:latest"]}' \
+            --query "Command.CommandId" \
+            --output text)
 
+          echo "SSM Command ID: $COMMAND_ID"
+
+          aws ssm wait command-executed \
+            --command-id "$COMMAND_ID" \
+            --instance-id "$INSTANCE_ID"
+
+          aws ssm get-command-invocation \
+            --command-id "$COMMAND_ID" \
+            --instance-id "$INSTANCE_ID" \
+            --query '{Status:Status,Output:StandardOutputContent,Error:StandardErrorContent}' \
+            --output json
